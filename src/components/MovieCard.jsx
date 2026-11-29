@@ -110,7 +110,8 @@ const MovieCard = (props) => {
                     attributes={showData.show.attributes}
                     description={showData.movieInfo.description}
                     isCard={true}
-                >
+                    cinema={showData.show.cinema}
+                                    >
                     {/* mini buttons for Trailer, Favorite,  */}
 
                     <FavoriteButton

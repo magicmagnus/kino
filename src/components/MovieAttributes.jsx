@@ -10,6 +10,12 @@ import { useNavigate } from "react-router-dom";
 import slugify from "slugify";
 import { closeShowModal } from "../hooks/useShowParameter";
 
+const CINEMA_ICONS = {
+    "Kino Blaue Brücke": {path: "/bb.svg", color: "#1611FF", extraStyles: ""},
+    "Kino Museum": {path: "/museum.svg", color: "#ED2C00", extraStyles: " mb-1 pl-0.5"},
+    "Kino Atelier": {path: "/atelier.svg", color: "#6DEAD8CC", extraStyles: " mb-0.5 pl-0.5"},
+};
+
 const MovieAttributes = (props) => {
     const {
         children,
@@ -26,6 +32,7 @@ const MovieAttributes = (props) => {
         attributes,
         description,
         isCard,
+        cinema,
     } = props;
 
     const [isAttributesExpanded, setIsExpanded] = useState(true);
@@ -47,6 +54,8 @@ const MovieAttributes = (props) => {
 
     const isOmdu = containsOmdu(attributes);
     const otherAttribute = getOtherAttribute(attributes);
+
+    const cinemaIcon = CINEMA_ICONS[cinema];
 
     // Simplified event navigation handler
     const handleEventClick = (slug) => {
@@ -302,6 +311,20 @@ const MovieAttributes = (props) => {
                             </button>
                         </div>
                     </div>
+
+                     {isCard && cinemaIcon && (
+                        <div className="flex break-inside-avoid items-center gap-2 px-2 py-1 rounded-full w-fit landscape:mb-2" style={{backgroundColor: cinemaIcon.color}}>
+                            <div className={"flex h-5 items-center justify-center " + cinemaIcon.extraStyles} >
+                                <img
+                                    src={cinemaIcon.path}
+                                    alt={cinema}
+                                    className={" " + (cinemaIcon.color === "#1611FF" ? " size-7" : " size-5")}
+                                />
+                            </div>
+                            <p className="font-semibold ">{cinema}</p>
+                        </div>
+                    )}
+
                     {/* tags omdu, otherAttribute */}
                     {(isOmdu || otherAttribute) && (
                         <div className="flex flex-col gap-2">

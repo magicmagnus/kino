@@ -567,6 +567,7 @@ function createShowLookup(sourceData) {
                                 attributes: show.attributes,
                                 iframeUrl: show.iframeUrl,
                                 theater: show.theater,
+                                cinema: getTheaterForRoom(show.theater),
                             },
                             movieInfo: {
                                 id: movie.id,
