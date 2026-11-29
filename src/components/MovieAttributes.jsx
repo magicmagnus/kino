@@ -313,7 +313,7 @@ const MovieAttributes = (props) => {
                     </div>
 
                      {isCard && cinemaIcon && (
-                        <div className="flex break-inside-avoid items-center gap-2 px-2 py-1 rounded-full w-fit landscape:mb-2" style={{backgroundColor: cinemaIcon.color}}>
+                        <div className="flex break-inside-avoid items-center gap-2 px-2 py-1 rounded-full w-fit" style={{backgroundColor: cinemaIcon.color}}>
                             <div className={"flex h-5 items-center justify-center " + cinemaIcon.extraStyles} >
                                 <img
                                     src={cinemaIcon.path}
