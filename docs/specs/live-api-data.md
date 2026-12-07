@@ -16,7 +16,7 @@ IDs are kept stable on purpose; D1, D9 and D10 were process decisions (phases, a
 |---|---|
 | D2 | The browser calls the GraphQL API directly. No proxy. |
 | D3 | Old movie favorites (stored by array index) are dropped silently. Show favorites keep working. |
-| D4 | Booking links are minimal (`?mode=widget&showId=<id>`); the API's `deeplink` wins when it is an https link. A per-cinema comparison with the old links is still open (see "Open items"). |
+| D4 | Booking links are minimal (`?mode=widget&showId=<id>`); the API's `deeplink` wins when it is an https link. Compared with the old links on 2026-12-07 for one show per cinema (see test 8): same show, same seat plan. |
 | D5 | One GitHub Action (`daily-refresh.yml`, "Daily Data Refresh") produces the snapshot, the poster variants and the sitemap. |
 | D6 | Internal refactors are fine if the product looks and behaves the same. |
 | D7 | Manual testing only. No test runner. |
@@ -197,7 +197,7 @@ Share link hash: show `79543` at 14:45 gives `?show=79543-14-45`.
 5. Favorites: a show favorite survives a reload; an old movie favorite disappears without an error.
 6. Filters (OmdU, OmeU, OmU, OV) work, and the label list looks right.
 7. Movie card: runtime, FSK, genre, description, poster, trailer button and cast display.
-8. The booking button opens the booking page for the right show; compare one show per cinema with the old site.
+8. The booking button opens the booking page (new tab) for the right show at every cinema. Checked 2026-12-07 for Blaue Brücke, Museum and Atelier: title, date, time, room and the seat plan are right. The old links also carried `cid`, `layout`, `design`, `hostTheme`, `checkoutHost`, `rb` and `setConsentCookie`; the page looks the same without them (cookie banner in both). Unknown: what `cid` is for (see "Open items").
 9. A movie with two trailers or none, and a movie without a poster, do not break the card.
 10. Events with no Kinoheld booking (concerts, comedy) still open a booking page.
 11. Offline or blocked API: the snapshot data is shown, with no crash.
@@ -226,10 +226,10 @@ Share link hash: show `79543` at 14:45 gives `?show=79543-14-45`.
 
 Known, low risk, not scheduled:
 
-- **TMDB token:** a bearer token is committed at `src/utils/utils.js:75` (and so is in git history and in the browser bundle). Rotate it at the provider; removing the line does not help.
-- **Booking links:** compare the minimal link with the old link for each cinema (D4). The old links carried `cid`, `layout`, `design`, `hostTheme` and `checkoutHost`; two cinemas were checked on the preview.
+- **TMDB token (accepted risk, decided 2026-12-07):** a read-only bearer token is committed at `src/utils/utils.js:75`, so it is in git history and in the browser bundle (used by `getMovieIMDBID` for the IMDb link on the movie card). The worst case is that its rate limit gets used up, which has not happened. Options if that changes: rotate the token and move it to a build env var (`VITE_TMDB_TOKEN`, keeps it out of git but not out of the bundle), a Netlify function (token stays secret), or look up the IMDb id in the daily job and store it in the snapshot (token becomes a GitHub secret).
 - **Partial API answer:** a partial but non-empty answer replaces full data (`liveData.js` only rejects an empty one). A sanity check against the snapshot would fix it.
 - **`deeplink`:** accepted for any https host.
+- **`cid`:** the old booking links carried a per-cinema `cid` parameter (Blaue Brücke and Atelier had the same value, Museum another). The new links omit it and the booking page works, but only Kinoheld or the cinemas can say whether it attributes bookings (for example in their statistics).
 - **Stale-data hint:** no hint is shown when the live fetch fails (console warning only).
 - **`fetchedAt`:** written to the snapshot, never read.
 - **Time zone:** "today" and the time indicator use the browser's local time, the cinemas run on Berlin time. Fine for a local site.
