@@ -9,7 +9,7 @@ permissions:
     contents: write # This line gives the workflow permission to write to the repository
 
 jobs:
-    run-scraper:
+    refresh-data:
         runs-on: ubuntu-latest
         steps:
             - name: Checkout repository
