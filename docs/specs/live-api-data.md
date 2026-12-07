@@ -83,7 +83,7 @@ The snapshot is the initial state, so the first render has data (no loading scre
 
 ## CI job and poster cache
 
-The workflow `.github/workflows/daily-refresh.yml` ("Daily Data Refresh", job `refresh-data`) runs at 03:00 UTC every day and on `workflow_dispatch`. Steps: install (`npm ci`), `buildSnapshot.mjs`, `getPosters.py`, `generateSitemap.mjs`, commit and push "[BOT] Update Movie Data" only if something changed. Netlify deploys `main` on every push (branch deploys off; a pull request gets a deploy preview). No secrets are needed beyond the default `GITHUB_TOKEN`.
+The workflow `.github/workflows/daily-refresh.yml` ("Daily Data Refresh", job `refresh-data`) runs at 03:00 UTC every day and on `workflow_dispatch`. Steps: install (`npm ci`), `buildSnapshot.mjs`, `getPosters.py`, `generateSitemap.mjs`, commit and push "[BOT] Update Movie Data" only if something changed. Netlify deploys `main` on every push (branch deploys off; a pull request gets a deploy preview). No secrets are needed beyond the default `GITHUB_TOKEN`. **Keep `@netlify/blobs` in `package.json`:** no code in the repo imports it, but the Netlify extensions installed on the site (prerender, user-agent blocker) generate edge functions at build time that import it from the site's `node_modules`. Without it the Netlify build fails at "Edge Functions bundling" with `Could not resolve "@netlify/blobs"` (this happened on 2026-12-07 after it was removed as "unused").
 
 - `buildSnapshot.mjs` fetches live data and writes `src/data/snapshot.json` (`{ fetchedAt, movies, shows }`) only when movies or shows differ from the committed snapshot. An empty API answer is an error, so a good snapshot is never overwritten with nothing.
 - `generateSitemap.mjs` builds the views from the snapshot with `buildViews` and lists the static pages, every movie, every room, every date and only the listed events (about 130 URLs).
@@ -227,12 +227,9 @@ Share link hash: show `79543` at 14:45 gives `?show=79543-14-45`.
 Known, low risk, not scheduled:
 
 - **TMDB token (accepted risk, decided 2026-12-07):** a read-only bearer token is committed at `src/utils/utils.js:75`, so it is in git history and in the browser bundle (used by `getMovieIMDBID` for the IMDb link on the movie card). The worst case is that its rate limit gets used up, which has not happened. Options if that changes: rotate the token and move it to a build env var (`VITE_TMDB_TOKEN`, keeps it out of git but not out of the bundle), a Netlify function (token stays secret), or look up the IMDb id in the daily job and store it in the snapshot (token becomes a GitHub secret).
-- **Partial API answer:** a partial but non-empty answer replaces full data (`liveData.js` only rejects an empty one). A sanity check against the snapshot would fix it.
-- **`deeplink`:** accepted for any https host.
 - **`cid`:** the old booking links carried a per-cinema `cid` parameter (Blaue Brücke and Atelier had the same value, Museum another). The new links omit it and the booking page works, but only Kinoheld or the cinemas can say whether it attributes bookings (for example in their statistics).
 - **Stale-data hint:** no hint is shown when the live fetch fails (console warning only).
 - **`fetchedAt`:** written to the snapshot, never read.
 - **Time zone:** "today" and the time indicator use the browser's local time, the cinemas run on Berlin time. Fine for a local site.
 - **After midnight:** `removePastDates` drops the old day at 00:00, although its timeline runs until 01:00, so shows between 00:00 and 01:00 disappear early.
 - **Nits:** the tab title shows an unknown date after a failed fetch; the 404 page hot-links an external image; `MovieCard` renders a `<button>` inside a `<button>` (React warning, older than this work); the movie-page header requests the `w=900` poster even when collapsed.
-- **Repo and hosting leftovers:** GitHub Pages and the `gh-pages` branch are no longer used (Netlify serves the site); the `TMDB_API_KEY` and `PAT_TOKEN` repository secrets are unused.

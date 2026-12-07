@@ -23,7 +23,6 @@ def download_poster(url, dest_path):
         print(f"✗ Failed to download {url}: {e}")
         return False
 
-
 def create_poster_variants(poster_path, slug, variants_dir):
     """
     Creates social media variants of a poster image.
