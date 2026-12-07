@@ -1,5 +1,4 @@
 import { Helmet } from "react-helmet-async";
-import { useShowParameter } from "../hooks/useShowParameter";
 import { formatDateString, isDateTodayOrTomorrow } from "../utils/utils";
 
 const SEOHead = ({

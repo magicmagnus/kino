@@ -1,5 +1,10 @@
-import React from "react";
 import { formatDateString } from "../utils/utils";
+import {
+    sizedPoster,
+    posterOnError,
+    POSTER_WIDTH,
+    PLACEHOLDER_POSTER,
+} from "../lib/poster";
 
 const FavoriteSelectionButton = ({
     favorite,
@@ -21,15 +26,15 @@ const FavoriteSelectionButton = ({
             }`}
         >
             {/* Poster */}
-            <div className="h-10 shrink-0 lg:h-12 2xl:h-14">
+            <div className="aspect-[2/3] h-10 shrink-0 overflow-hidden rounded-l-lg bg-neutral-700 lg:h-12 2xl:h-14">
                 <img
-                    className="h-full w-auto rounded-l-lg object-cover"
+                    className="h-full w-full object-cover"
                     src={
-                        movie?.posterUrl === "Unknown Poster URL"
-                            ? "/placeholder-poster.png"
-                            : movie?.posterUrl
+                        sizedPoster(movie?.posterUrl, POSTER_WIDTH.thumb) ||
+                        PLACEHOLDER_POSTER
                     }
                     alt={movie?.title || "Movie"}
+                    onError={posterOnError(movie?.posterUrl)}
                 />
             </div>
 

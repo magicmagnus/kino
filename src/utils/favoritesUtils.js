@@ -1,41 +1,13 @@
-import { TODAY_FORMATTED } from "./utils";
-
-/**
- * Extract showHash from a showing's iframeUrl
- * Format: showId from URL + time (e.g., "77269-20-00")
- *
- * @param {Object} showing - The showing object
- * @returns {string|null} The show hash or null if invalid
- */
-export const getShowHash = (showing) => {
-    if (!showing || !showing.iframeUrl || !showing.time) {
-        return null;
-    }
-
-    try {
-        // Extract showId from iframeUrl
-        // Example: "...show/77269?..." → "77269"
-        const showIdMatch = showing.iframeUrl.match(/show\/(\d+)/);
-        if (!showIdMatch) return null;
-
-        const showId = showIdMatch[1];
-        const timeFormatted = showing.time.replace(":", "-");
-
-        return `${showId}-${timeFormatted}`;
-    } catch (error) {
-        console.error("Error generating show hash:", error);
-        return null;
-    }
-};
-
+import { todayLocal } from "./utils";
+import { getShowHash } from "../lib/buildViews";
 /**
  * Expands favorites into actual showing data
  * - Movie favorites → All upcoming showings for that movie
  * - Show favorites → That specific showing (if still valid)
  *
  * @param {Array} favorites - Array of favorite objects
- * @param {Array} dateViewData - The date-view.json data
- * @param {Object} moviesReference - The movies-reference.json data
+ * @param {Array} dateViewData - The date view (one entry per day)
+ * @param {Object} moviesReference - The movies by id (moviesById)
  * @returns {Array} - Array of showing objects with additional metadata
  */
 export const expandFavoritesToShowings = (
@@ -55,16 +27,16 @@ export const expandFavoritesToShowings = (
 
     // Filter to only upcoming dates
     const upcomingDates = dateViewData.filter(
-        (date) => date.date >= TODAY_FORMATTED,
+        (date) => date.date >= todayLocal(),
     );
 
-    // Iterate through all showings in date-view data
+    // Iterate through all showings in the date view
     upcomingDates.forEach((dateEntry) => {
         dateEntry.theaters?.forEach((theater) => {
             theater.rooms?.forEach((room) => {
                 room.showings?.forEach((showing) => {
                     const movieId = showing.movieId;
-                    const showHash = `${showing.iframeUrl.split("showId=")[1]?.split("&")[0] || movieId}-${showing.time.replace(":", "-")}`;
+                    const showHash = getShowHash(showing);
 
                     const isMovieFavorite = movieFavoriteIds.has(movieId);
                     const isShowFavorite = showFavoriteHashes.has(showHash);
@@ -95,11 +67,10 @@ export const expandFavoritesToShowings = (
 };
 
 /**
- * Filter expanded showings by attributes
- * Consistent with filter behavior on other pages
+ * Filter expanded showings by language variant (same rule as on the other pages)
  *
  * @param {Array} expandedShowings - From expandFavoritesToShowings
- * @param {Array} filterAttributes - Array of attribute strings to filter by
+ * @param {Array} filterAttributes - Language variant ids to keep (e.g. "omdu")
  * @returns {Array} Filtered showings
  */
 export const filterExpandedShowings = (expandedShowings, filterAttributes) => {
@@ -107,14 +78,10 @@ export const filterExpandedShowings = (expandedShowings, filterAttributes) => {
         return expandedShowings;
     }
 
-    return expandedShowings.filter((showing) => {
-        // Check if showing has any of the filter attributes
-        return filterAttributes.some((filter) =>
-            showing.attributes?.some(
-                (attr) => attr.toLowerCase() === filter.toLowerCase(),
-            ),
-        );
-    });
+    // Filter keys are language variant ids ("omdu", "ov", ...)
+    return expandedShowings.filter((showing) =>
+        filterAttributes.includes(showing.language),
+    );
 };
 
 /**
@@ -237,23 +204,4 @@ export const getFavoritesForManagement = (
         });
 
     return { movieFavorites, showFavorites };
-};
-
-/**
- * Get all unique attributes from expanded showings
- * Used for the filter modal to show available options
- *
- * @param {Array} expandedShowings - From expandFavoritesToShowings
- * @returns {Array} Array of unique attribute strings
- */
-export const getAvailableAttributes = (expandedShowings) => {
-    const attributeSet = new Set();
-
-    expandedShowings.forEach((showing) => {
-        showing.attributes?.forEach((attr) => {
-            attributeSet.add(attr);
-        });
-    });
-
-    return Array.from(attributeSet).sort();
 };

@@ -1,19 +1,28 @@
 import React, { useState, useEffect } from "react";
-import {
-    containsOmdu,
-    getOtherAttribute,
-    getMovieIMDBID,
-} from "../utils/utils";
-
-import FavoriteButton from "./FavoriteButton";
+import { getMovieIMDBID, openYouTube } from "../utils/utils";
 import { useNavigate } from "react-router-dom";
-import slugify from "slugify";
+import { getSlug } from "../lib/normalizeProgram";
+import { getLanguageVariant } from "../lib/showTags";
 import { closeShowModal } from "../hooks/useShowParameter";
+import {
+    sizedPoster,
+    posterOnError,
+    POSTER_WIDTH,
+    PLACEHOLDER_POSTER,
+} from "../lib/poster";
 
 const CINEMA_ICONS = {
-    "Kino Blaue Brücke": {path: "/bb.svg", color: "#1611FF", extraStyles: ""},
-    "Kino Museum": {path: "/museum.svg", color: "#ED2C00", extraStyles: " mb-1 pl-0.5"},
-    "Kino Atelier": {path: "/atelier.svg", color: "#6DEAD8CC", extraStyles: " mb-0.5 pl-0.5"},
+    "Kino Blaue Brücke": { path: "/bb.svg", color: "#1611FF", extraStyles: "" },
+    "Kino Museum": {
+        path: "/museum.svg",
+        color: "#ED2C00",
+        extraStyles: " mb-1 pl-0.5",
+    },
+    "Kino Atelier": {
+        path: "/atelier.svg",
+        color: "#6DEAD8CC",
+        extraStyles: " mb-0.5 pl-0.5",
+    },
 };
 
 const MovieAttributes = (props) => {
@@ -29,31 +38,27 @@ const MovieAttributes = (props) => {
         originalTitle,
         production,
         fsk,
-        attributes,
+        languages = [],
+        technique = [],
+        series = [],
         description,
         isCard,
         cinema,
+        trailerId,
     } = props;
 
-    const [isAttributesExpanded, setIsExpanded] = useState(true);
     const navigate = useNavigate();
 
-    // ...existing code for imageStyles, placeholderStyles...
+    // fade-in for the big poster, on top of the blurred small one
     const imageStyles = {
         transition: "opacity 0.3s ease-in-out",
     };
 
-    const placeholderStyles = {
-        backgroundColor: "#2c2c2c",
-        width: "100%",
-        height: "100%",
-    };
-
     const [imageLoaded, setImageLoaded] = useState(false);
-    const [imageError, setImageError] = useState(false);
 
-    const isOmdu = containsOmdu(attributes);
-    const otherAttribute = getOtherAttribute(attributes);
+    const languageVariants = languages.map(getLanguageVariant).filter(Boolean);
+    const otherAttribute = series[0]; // the first event series, shown as the pink pill
+    const shownTechnique = isCard ? technique : []; // technique differs per show, so only the show card lists it
 
     const cinemaIcon = CINEMA_ICONS[cinema];
 
@@ -67,44 +72,6 @@ const MovieAttributes = (props) => {
             navigate(`/events/${slug}`);
         }
     };
-
-    // ...rest of component remains the same...
-    let omduExplainer = "";
-    if (isOmdu) {
-        if (isOmdu === "OmdU") {
-            omduExplainer = (
-                <p>
-                    Original mit deutschen Untertiteln
-                    <span className="text-xs text-rose-300 2xl:text-base">
-                        {" "}
-                        - OmdU
-                    </span>
-                </p>
-            );
-        } else if (isOmdu === "OmeU") {
-            omduExplainer = (
-                <p>
-                    Original mit englischen Untertiteln
-                    <span className="text-xs text-rose-300 2xl:text-base">
-                        {" "}
-                        - OmeU
-                    </span>
-                </p>
-            );
-        } else if (isOmdu === "OV") {
-            omduExplainer = (
-                <p>
-                    Originalversion ohne Untertitel
-                    <span className="text-xs text-rose-300 2xl:text-base">
-                        {" "}
-                        - OV
-                    </span>
-                </p>
-            );
-        } else {
-            omduExplainer = <> </>;
-        }
-    }
 
     let hours = Math.floor(duration / 60);
     let minutes = duration % 60;
@@ -142,24 +109,29 @@ const MovieAttributes = (props) => {
             >
                 {/* poster  */}
                 <div className="w-full bg-neutral-800 landscape:h-full landscape:w-auto">
-                    <div className="relative w-full pb-[150%] landscape:aspect-[2/3] landscape:h-full landscape:w-auto landscape:pb-0">
-                        {!imageLoaded && !imageError && (
-                            <div
-                                className="absolute left-0 top-0 h-full w-full bg-neutral-800"
-                                style={placeholderStyles}
+                    <div className="relative w-full overflow-hidden pb-[150%] landscape:aspect-[2/3] landscape:h-full landscape:w-auto landscape:pb-0">
+                        {/* small version, blurred, while the big one loads (it is usually cached already from the timeline) */}
+                        {posterUrl && (
+                            <img
+                                src={sizedPoster(posterUrl, POSTER_WIDTH.block)}
+                                alt=""
+                                aria-hidden="true"
+                                className="absolute left-0 top-0 h-full w-full scale-100 object-cover blur-xl"
                             />
                         )}
                         <img
-                            src={posterUrl.split("?")[0]}
+                            src={
+                                sizedPoster(posterUrl, POSTER_WIDTH.card) ||
+                                PLACEHOLDER_POSTER
+                            }
                             style={{
                                 ...imageStyles,
                                 opacity: imageLoaded ? 1 : 0,
-                                display: imageError ? "none" : "block",
                             }}
                             onLoad={() => setImageLoaded(true)}
-                            onError={() => setImageError(true)}
                             alt={title}
                             className="absolute left-0 top-0 h-full w-full object-cover"
+                            onError={posterOnError(posterUrl)}
                         />
                     </div>
                 </div>
@@ -185,13 +157,15 @@ const MovieAttributes = (props) => {
                     {/* just attributes */}
                     <div className="flex flex-col items-start justify-center gap-2 rounded-xl bg-neutral-800 px-2 py-2 text-left text-sm lg:text-base 2xl:text-base portrait:pb-2 landscape:block landscape:columns-2 landscape:gap-x-6 landscape:px-3">
                         {/* Always visible content */}
-                        <div className="flex break-inside-avoid items-center gap-2 landscape:mb-2">
-                            <div className="flex w-4 items-center justify-center">
-                                <i className="fa-solid fa-clock"></i>
+                        {duration && (
+                            <div className="flex break-inside-avoid items-center gap-2 landscape:mb-2">
+                                <div className="flex w-4 items-center justify-center">
+                                    <i className="fa-solid fa-clock"></i>
+                                </div>
+                                <p className="font-notoSans">{durationText}</p>
                             </div>
-                            <p className="font-notoSans">{durationText}</p>
-                        </div>
-                        {director != "Unknown Director" && (
+                        )}
+                        {director && (
                             <div className="flex break-inside-avoid items-center gap-2 landscape:mb-2">
                                 <div className="flex w-4 items-center justify-center">
                                     <i className="fa-solid fa-clapperboard"></i>
@@ -209,17 +183,15 @@ const MovieAttributes = (props) => {
                                 </p>
                             </div>
                         )}
-                        {genre != "Unknown Genre" ? (
+                        {genre && (
                             <div className="flex break-inside-avoid items-center gap-2 landscape:mb-2">
                                 <div className="flex w-4 items-center justify-center">
                                     <i className="fa-solid fa-masks-theater"></i>
                                 </div>
                                 <p className="font-notoSans">{genre}</p>
                             </div>
-                        ) : (
-                            <> </>
                         )}
-                        {fsk != "Unknown" && (
+                        {fsk && (
                             <div className="flex break-inside-avoid items-center gap-2 landscape:mb-2">
                                 <div className="flex w-4 items-center justify-center">
                                     <i className="fa-solid fa-shield-halved"></i>
@@ -227,7 +199,7 @@ const MovieAttributes = (props) => {
                                 <p className="font-notoSans">FSK: {fsk}</p>
                             </div>
                         )}
-                        {releaseDate != "Unknown Release Date" && (
+                        {releaseDate && (
                             <div className="flex break-inside-avoid items-center gap-2 landscape:mb-2">
                                 <div className="flex w-4 items-center justify-center">
                                     <i className="fa-solid fa-calendar-day"></i>
@@ -237,7 +209,7 @@ const MovieAttributes = (props) => {
                                 </p>
                             </div>
                         )}
-                        {originalTitle != "Unknown Original Title" && (
+                        {originalTitle && (
                             <div className="flex break-inside-avoid items-center gap-2 landscape:mb-2">
                                 <div className="flex w-4 items-center justify-center">
                                     <i className="fa-solid fa-book"></i>
@@ -247,7 +219,7 @@ const MovieAttributes = (props) => {
                                 </p>
                             </div>
                         )}
-                        {production != "Unknown Production" && (
+                        {production && (
                             <div className="flex break-inside-avoid items-center gap-2 landscape:mb-2">
                                 <div className="flex w-4 items-center justify-center">
                                     <i className="fa-solid fa-film"></i>
@@ -296,114 +268,167 @@ const MovieAttributes = (props) => {
                                 </a>
                             )}
                             {/* Trailer button */}
-                            <button
-                                onClick={() =>
-                                    openYouTube(showData.movieInfo.trailerUrl)
-                                }
-                                className={classNameExternalButton}
-                            >
-                                <img
-                                    src="/YouTube_Logo_2017.svg"
-                                    alt="YouTube"
-                                    className="w-4 lg:w-5 2xl:w-6"
-                                />
-                                <p className="pl-0">YouTube</p>
-                            </button>
+                            {trailerId && (
+                                <button
+                                    onClick={() => openYouTube(trailerId)}
+                                    className={classNameExternalButton}
+                                >
+                                    <img
+                                        src="/YouTube_Logo_2017.svg"
+                                        alt="YouTube"
+                                        className="w-4 lg:w-5 2xl:w-6"
+                                    />
+                                    <p className="pl-0">YouTube</p>
+                                </button>
+                            )}
                         </div>
                     </div>
 
-                     {isCard && cinemaIcon && (
-                        <div className="flex break-inside-avoid items-center gap-2 px-2 py-1 rounded-full w-fit" style={{backgroundColor: cinemaIcon.color}}>
-                            <div className={"flex h-5 items-center justify-center " + cinemaIcon.extraStyles} >
+                    {isCard && cinemaIcon && (
+                        <div
+                            className="flex w-fit break-inside-avoid items-center gap-2 rounded-full px-2 py-1"
+                            style={{ backgroundColor: cinemaIcon.color }}
+                        >
+                            <div
+                                className={
+                                    "flex h-5 items-center justify-center " +
+                                    cinemaIcon.extraStyles
+                                }
+                            >
                                 <img
                                     src={cinemaIcon.path}
                                     alt={cinema}
-                                    className={" " + (cinemaIcon.color === "#1611FF" ? " size-7" : " size-5")}
+                                    className={
+                                        " " +
+                                        (cinemaIcon.color === "#1611FF"
+                                            ? " size-7"
+                                            : " size-5")
+                                    }
                                 />
                             </div>
-                            <p className="font-semibold ">{cinema}</p>
+                            <p className="font-semibold">{cinema}</p>
                         </div>
                     )}
 
-                    {/* tags omdu, otherAttribute */}
-                    {(isOmdu || otherAttribute) && (
+                    {/* tags: language, series, technique */}
+                    {(languageVariants.length > 0 ||
+                        otherAttribute ||
+                        shownTechnique.length > 0) && (
                         <div className="flex flex-col gap-2">
-                            {/* omdu tag */}
-                            {isOmdu && (
+                            {/* language tags */}
+                            {languageVariants.map((variant) => (
                                 <button
+                                    key={variant.id}
                                     onClick={(e) => (
                                         e.preventDefault(),
-                                        handleEventClick(
-                                            slugify(isOmdu, {
-                                                lower: true,
-                                                strict: true,
-                                            }),
-                                        )
+                                        handleEventClick(getSlug(variant.label))
                                     )}
                                     className="flex w-fit items-center gap-1 rounded-full bg-rose-700 px-2 py-1 text-xs font-medium text-rose-200 hover:bg-rose-600 2xl:gap-2 2xl:px-3 2xl:text-base"
                                 >
                                     <div className="flex w-4 items-center justify-center">
                                         <i className="fa-solid fa-language"></i>
                                     </div>
-                                    {omduExplainer}
+                                    <p>
+                                        {variant.explain}
+                                        <span className="text-xs text-rose-300 2xl:text-base">
+                                            {" "}
+                                            - {variant.label}
+                                        </span>
+                                    </p>
                                 </button>
-                            )}
-                            {/* other attribute */}
-                            {otherAttribute && (
-                                <button
-                                    onClick={(e) => (
-                                        e.preventDefault(),
-                                        handleEventClick(
-                                            slugify(otherAttribute, {
-                                                lower: true,
-                                                strict: true,
-                                            }),
-                                        )
-                                    )}
-                                    className={
-                                        "flex w-fit items-center gap-1 rounded-full px-2 py-1 text-xs font-medium transition-all duration-200 2xl:gap-2 2xl:px-3 2xl:text-base " +
-                                        (otherAttribute === "Apéro Film"
-                                            ? " bg-[#fe5e08] text-[#fef2e6] hover:bg-[#e54f07]"
-                                            : " bg-pink-700 text-pink-200 hover:bg-pink-600")
-                                    }
-                                >
-                                    <div className="flex w-4 items-center justify-center">
-                                        <i
+                            ))}
+                            {/* series and technique tags share one wrapping row */}
+                            {(otherAttribute || shownTechnique.length > 0) && (
+                                <div className="flex flex-wrap gap-2">
+                                    {/* other attribute */}
+                                    {otherAttribute && (
+                                        <button
+                                            onClick={(e) => (
+                                                e.preventDefault(),
+                                                handleEventClick(
+                                                    getSlug(otherAttribute),
+                                                )
+                                            )}
                                             className={
-                                                "fa-solid " +
+                                                "flex w-fit items-center gap-1 rounded-full px-2 py-1 text-xs font-medium transition-all duration-200 2xl:gap-2 2xl:px-3 2xl:text-base " +
                                                 (otherAttribute === "Apéro Film"
-                                                    ? " fa-wine-glass"
-                                                    : otherAttribute
-                                                            .toLowerCase()
-                                                            .includes("film")
-                                                      ? "fa-film"
-                                                      : otherAttribute
-                                                              .toLowerCase()
-                                                              .includes("sneak")
-                                                        ? "fa-film"
-                                                        : otherAttribute
-                                                                .toLowerCase()
-                                                                .includes("3d")
-                                                          ? "fa-eye"
-                                                          : "fa-tag")
+                                                    ? " bg-[#fe5e08] text-[#fef2e6] hover:bg-[#e54f07]"
+                                                    : " bg-pink-700 text-pink-200 hover:bg-pink-600")
                                             }
-                                        ></i>
-                                    </div>
-                                    <p className="truncate">{otherAttribute}</p>
-                                </button>
+                                        >
+                                            <div className="flex w-4 items-center justify-center">
+                                                <i
+                                                    className={
+                                                        "fa-solid " +
+                                                        (otherAttribute ===
+                                                        "Apéro Film"
+                                                            ? " fa-wine-glass"
+                                                            : otherAttribute
+                                                                    .toLowerCase()
+                                                                    .includes(
+                                                                        "film",
+                                                                    )
+                                                              ? "fa-film"
+                                                              : otherAttribute
+                                                                      .toLowerCase()
+                                                                      .includes(
+                                                                          "sneak",
+                                                                      )
+                                                                ? "fa-film"
+                                                                : otherAttribute
+                                                                        .toLowerCase()
+                                                                        .includes(
+                                                                            "3d",
+                                                                        )
+                                                                  ? "fa-eye"
+                                                                  : "fa-tag")
+                                                    }
+                                                ></i>
+                                            </div>
+                                            <p className="truncate">
+                                                {otherAttribute}
+                                            </p>
+                                        </button>
+                                    )}
+                                    {/* technique tags */}
+                                    {shownTechnique.map((name) => (
+                                        <button
+                                            key={name}
+                                            onClick={(e) => (
+                                                e.preventDefault(),
+                                                handleEventClick(getSlug(name))
+                                            )}
+                                            className="flex w-fit items-center gap-1 rounded-full bg-neutral-700 px-2 py-1 text-xs font-medium text-neutral-200 transition-all duration-200 hover:bg-neutral-600 2xl:gap-2 2xl:px-3 2xl:text-base"
+                                        >
+                                            <div className="flex w-4 items-center justify-center">
+                                                <i
+                                                    className={
+                                                        "fa-solid " +
+                                                        (name === "3D"
+                                                            ? "fa-eye"
+                                                            : "fa-tag")
+                                                    }
+                                                ></i>
+                                            </div>
+                                            <p className="truncate">{name}</p>
+                                        </button>
+                                    ))}
+                                </div>
                             )}
                         </div>
                     )}
 
                     {/* description */}
-                    <p className="text-left font-notoSans text-sm lg:text-base 2xl:text-base">
-                        {description.split("<br>").map((line, index) => (
-                            <React.Fragment key={index}>
-                                {line}
-                                <br />
-                            </React.Fragment>
-                        ))}
-                    </p>
+                    {description && (
+                        <p className="text-left font-notoSans text-sm lg:text-base 2xl:text-base">
+                            {description.split("\n").map((line, index) => (
+                                <React.Fragment key={index}>
+                                    {line}
+                                    <br />
+                                </React.Fragment>
+                            ))}
+                        </p>
+                    )}
                 </div>
             </div>
         </>

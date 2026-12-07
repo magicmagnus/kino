@@ -1,4 +1,3 @@
-import React from "react";
 import {
     HOUR_WIDTH,
     HOUR_WIDTH_LARGE,
@@ -6,9 +5,7 @@ import {
     TOTAL_HOURS,
 } from "../utils/utils";
 
-const HourMarkers = (props) => {
-    const { isFirst, isLast } = props;
-
+const HourMarkers = () => {
     return (
         <div className="relative">
             {Array.from({ length: TOTAL_HOURS }).map((_, i) => (

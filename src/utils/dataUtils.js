@@ -1,4 +1,4 @@
-import { TODAY_FORMATTED } from "./utils";
+import { todayLocal } from "./utils";
 
 /**
  * STEP 1: HARD FILTER - Remove past dates from data
@@ -11,11 +11,13 @@ import { TODAY_FORMATTED } from "./utils";
 export const removePastDates = (rawData, pageType) => {
     if (!rawData) return [];
 
+    const today = todayLocal();
+
     switch (pageType) {
         case "datepage":
             // Structure: dates[] → theaters[] → rooms[] → showings[]
             // Filter at top level by date.date
-            return rawData.filter((date) => date.date >= TODAY_FORMATTED);
+            return rawData.filter((date) => date.date >= today);
 
         case "roompage":
             // Structure: theaters[] → rooms[] → dates[] → showings[]
@@ -27,7 +29,7 @@ export const removePastDates = (rawData, pageType) => {
                         .map((room) => ({
                             ...room,
                             dates: room.dates.filter(
-                                (date) => date.date >= TODAY_FORMATTED,
+                                (date) => date.date >= today,
                             ),
                         }))
                         .filter((room) => room.dates.length > 0),
@@ -41,9 +43,7 @@ export const removePastDates = (rawData, pageType) => {
             return rawData
                 .map((item) => ({
                     ...item,
-                    dates: item.dates.filter(
-                        (date) => date.date >= TODAY_FORMATTED,
-                    ),
+                    dates: item.dates.filter((date) => date.date >= today),
                 }))
                 .filter((item) => item.dates.length > 0);
 
@@ -145,11 +145,11 @@ export const findSelectedData = (upcomingData, selectedOption, pageType) => {
 };
 
 /**
- * STEP 5: SOFT FILTER - Apply attribute filters to selected data
- * Filters showings by attributes, cleans up empty parents
+ * STEP 5: SOFT FILTER - Apply the language filters to the selected data
+ * Keeps showings whose language variant id is in filterAttributes, cleans up empty parents
  *
  * @param {Object} selectedData - The data for the selected option
- * @param {Array<string>} filterAttributes - Array of attribute strings to filter by
+ * @param {Array<string>} filterAttributes - Language variant ids to keep (e.g. "omdu")
  * @param {string} pageType - One of: "datepage", "roompage", "moviepage", "eventpage"
  * @returns {Object|null} - Filtered data, or original if no filters
  */
@@ -163,15 +163,9 @@ export const filterByAttributes = (
         return selectedData;
     }
 
-    // Lowercase filter attributes for case-insensitive comparison
-    const activeFilters = filterAttributes.map((attr) => attr.toLowerCase());
-
-    // Helper: Check if a showing matches any filter
-    const showingMatchesFilter = (showing) => {
-        return activeFilters.some((filter) =>
-            showing.attributes.some((attr) => attr.toLowerCase() === filter),
-        );
-    };
+    // Filter keys are language variant ids ("omdu", "ov", ...)
+    const showingMatchesFilter = (showing) =>
+        filterAttributes.includes(showing.language);
 
     // Helper: Filter showings in a room
     const filterRoomShowings = (room) => ({

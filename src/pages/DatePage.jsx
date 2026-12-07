@@ -2,7 +2,7 @@ import { Navigate } from "react-router-dom";
 import { useOutletContext } from "react-router-dom";
 
 // Data
-import dateViewData from "../data/date-view.json";
+import { useCinemaData } from "../context/CinemaDataContext";
 
 // Components
 import TopSection from "../components/TopSection";
@@ -20,11 +20,15 @@ import { useScrollToEarliest } from "../hooks/useScrollToEarliest";
 
 // Utils
 import { formatDateString } from "../utils/utils";
+import LoadingNotice from "../components/LoadingNotice";
 
 const DatePage = () => {
     // Get shared state from MainLayout
     const { isMobile, showData, filterAttributes, setFilterAttributes } =
         useOutletContext();
+
+    // Data from the provider
+    const { dateView } = useCinemaData();
 
     // Use the unified data hook
     const {
@@ -33,33 +37,63 @@ const DatePage = () => {
         selectedOption,
         displayData,
         hasShowings,
-        firstDate,
         setSelectedOption,
         shouldRedirect,
         redirectPath,
+        waitingForLiveData,
     } = usePageData({
-        rawData: dateViewData,
+        rawData: dateView,
         pageType: "datepage",
         basePath: "/dates",
         filterAttributes,
     });
 
     // Scroll to earliest showing when selection or filters change
-    useScrollToEarliest([selectedOption, filterAttributes]);
+    useScrollToEarliest([selectedOption, filterAttributes, hasShowings]);
 
     // Handle redirect for invalid URLs
     if (shouldRedirect) {
         return <Navigate to={redirectPath} replace />;
     }
 
-    // Handle case where no data is available at all
-    if (!displayData && availableOptions.length === 0) {
-        return (
-            <div className="flex min-h-screen items-center justify-center text-gray-400">
-                <p>Keine Vorstellungen verfügbar.</p>
-            </div>
-        );
-    }
+    // Whatever goes where the timelines would be: a notice or the timelines themselves
+    const renderMainContent = () => {
+        // The slug may be newer than the snapshot: wait for the first live result
+        if (waitingForLiveData) {
+            return (
+                <LoadingNotice
+                    type="loading"
+                    text="Vorstellungen werden geladen…"
+                />
+            );
+        }
+
+        // No data at all
+        if (!displayData && availableOptions.length === 0) {
+            return <LoadingNotice text="Keine Vorstellungen verfügbar" />;
+        }
+
+        // Data exists, but the filters hide everything
+        if (!hasShowings) {
+            return (
+                <NoShowingsMessage
+                    selectedOption={formatDateString(selectedOption)}
+                    filterAttributes={filterAttributes}
+                    onClearFilters={() => setFilterAttributes([])}
+                />
+            );
+        }
+
+        return displayData.theaters.map((theater, theaterIdx) => (
+            <TimelineGroup
+                key={theaterIdx}
+                groupElement={theater}
+                groupElementIdx={theaterIdx}
+                parentGroupType="theater"
+                date={selectedOption}
+            />
+        ));
+    };
 
     // Selection buttons for dates
     const dateSelectionButtons = (
@@ -81,7 +115,7 @@ const DatePage = () => {
     return (
         <>
             <SEOHead
-                date={formatDateString(selectedOption)}
+                date={selectedOption && formatDateString(selectedOption)}
                 url={`https://kinoschurke.de/dates/${selectedOption}`}
                 showData={showData}
             />
@@ -91,25 +125,9 @@ const DatePage = () => {
             </TopSection>
 
             {/* Main Content */}
-            {hasShowings ? (
-                displayData.theaters.map((theater, theaterIdx) => (
-                    <TimelineGroup
-                        key={theaterIdx}
-                        groupElement={theater}
-                        groupElementIdx={theaterIdx}
-                        parentGroupType="theater"
-                        date={selectedOption}
-                    />
-                ))
-            ) : (
-                <NoShowingsMessage
-                    selectedOption={formatDateString(selectedOption)}
-                    filterAttributes={filterAttributes}
-                    onClearFilters={() => setFilterAttributes([])}
-                />
-            )}
+            {renderMainContent()}
 
-            <Footer isMobile={isMobile} />
+            {(!isMobile || hasShowings) && <Footer isMobile={isMobile} />}
 
             {isMobile && <BottomNavBar>{dateSelectionButtons}</BottomNavBar>}
         </>

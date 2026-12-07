@@ -1,7 +1,5 @@
-import React from "react";
 import {
     HOURS,
-    TODAY_FORMATTED,
     HOUR_WIDTH,
     HOUR_WIDTH_LARGE,
     HOUR_WIDTH_XL,

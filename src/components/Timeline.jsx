@@ -1,4 +1,3 @@
-import React from "react";
 import HourMarkers from "./HourMarkers";
 import MovieBlock from "./MovieBlock";
 import {

@@ -1,4 +1,4 @@
-import React from "react";
+import { getLanguageVariant } from "../lib/showTags";
 
 /**
  * Reusable component for displaying "no showings found" message
@@ -24,7 +24,10 @@ const NoShowingsMessage = ({
             {hasFilters && (
                 <>
                     <p className="max-w-md font-notoSans text-neutral-500">
-                        Aktive Filter: {filterAttributes.join(", ")}
+                        Aktive Filter:{" "}
+                        {filterAttributes
+                            .map((id) => getLanguageVariant(id)?.label ?? id)
+                            .join(", ")}
                     </p>
 
                     <button

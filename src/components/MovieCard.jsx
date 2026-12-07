@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import MovieAttributes from "./MovieAttributes";
 import ShareButton from "./ShareButton";
 import FavoriteButton from "./FavoriteButton";
@@ -22,47 +22,6 @@ const MovieCard = (props) => {
             closeShowModal();
         }, 200);
     };
-
-    function openYouTube(videoId) {
-        const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
-        const isAndroid = /Android/i.test(navigator.userAgent);
-
-        if (isIOS || isAndroid) {
-            const now = Date.now();
-            const appOpened = () => Date.now() - now > 500;
-
-            const fallbackTimeout = setTimeout(() => {
-                if (!document.hidden) {
-                    window.location.href = `https://www.youtube.com/watch?v=${videoId}`;
-                }
-            }, 2000);
-
-            const handleVisibilityChange = () => {
-                if (document.hidden && appOpened()) {
-                    clearTimeout(fallbackTimeout);
-                }
-            };
-
-            document.addEventListener(
-                "visibilitychange",
-                handleVisibilityChange,
-            );
-            setTimeout(() => {
-                document.removeEventListener(
-                    "visibilitychange",
-                    handleVisibilityChange,
-                );
-            }, 2500);
-
-            if (isIOS) {
-                window.location.href = `youtube://watch?v=${videoId}`;
-            } else {
-                window.location.href = `intent://www.youtube.com/watch?v=${videoId}#Intent;package=com.google.android.youtube;scheme=https;end;`;
-            }
-        } else {
-            window.open(`https://www.youtube.com/watch?v=${videoId}`, "_blank");
-        }
-    }
 
     const handleAllShowsClick = () => {
         // First close the modal by removing URL param
@@ -99,7 +58,7 @@ const MovieCard = (props) => {
                 <MovieAttributes
                     title={showData.movieInfo.title}
                     posterUrl={showData.movieInfo.posterUrl}
-                    duration={showData.movieInfo.duration.split(" ")[0]}
+                    duration={showData.movieInfo.duration}
                     genre={showData.movieInfo.genre}
                     director={showData.movieInfo.director}
                     actors={showData.movieInfo.actors}
@@ -107,11 +66,16 @@ const MovieCard = (props) => {
                     originalTitle={showData.movieInfo.originalTitle}
                     production={showData.movieInfo.production}
                     fsk={showData.movieInfo.fsk}
-                    attributes={showData.show.attributes}
+                    languages={
+                        showData.show.language ? [showData.show.language] : []
+                    }
+                    technique={showData.show.technique}
+                    series={showData.show.series}
                     description={showData.movieInfo.description}
                     isCard={true}
                     cinema={showData.show.cinema}
-                                    >
+                    trailerId={showData.movieInfo.trailerId}
+                >
                     {/* mini buttons for Trailer, Favorite,  */}
 
                     <FavoriteButton
@@ -155,7 +119,7 @@ const MovieCard = (props) => {
                         </div>
                         {/* Ticket button MAIN */}
                         <a
-                            href={showData.show.iframeUrl}
+                            href={showData.show.bookingUrl}
                             target="_blank"
                             rel="noreferrer"
                             className="flex h-auto w-full flex-1 items-center justify-center text-nowrap rounded-lg bg-rose-600 p-2 text-base font-bold text-rose-50 hover:bg-rose-500 landscape:px-3 landscape:py-1 landscape:text-xs landscape:lg:px-4 landscape:lg:py-2 landscape:lg:text-base landscape:2xl:px-5 landscape:2xl:text-lg"

@@ -8,17 +8,17 @@ import {
     hasShowingsToDisplay,
     getFirstDate,
 } from "../utils/dataUtils";
+import { useCinemaData } from "../context/CinemaDataContext";
 
 /**
  * Custom hook that encapsulates the common data loading and filtering logic
  * for all main pages (DatePage, RoomPage, MoviePage, EventPage)
  *
  * @param {Object} config - Configuration object
- * @param {Array} config.rawData - The raw JSON data import
+ * @param {Array} config.rawData - The view for this page from useCinemaData() (dateView, roomView, ...)
  * @param {string} config.pageType - One of: "datepage", "roompage", "moviepage", "eventpage"
  * @param {string} config.basePath - URL base path (e.g., "/dates", "/rooms")
- * @param {string} config.urlParam - Name of the URL parameter (e.g., "dateSlug", "roomSlug")
- * @param {Array<string>} config.filterAttributes - Active attribute filters from context
+ * @param {Array<string>} config.filterAttributes - Active language filters (language variant ids, e.g. "omdu")
  *
  * @returns {Object} - All the data and functions needed by the page
  */
@@ -30,6 +30,7 @@ export const usePageData = ({
 }) => {
     const params = useParams();
     const navigate = useNavigate();
+    const { status } = useCinemaData();
 
     // Determine the URL parameter name based on pageType
     const urlParamName = {
@@ -57,6 +58,15 @@ export const usePageData = ({
         [upcomingData, pageType],
     );
 
+    // The page to open when the URL names nothing valid. Hidden event pages (language and
+    // technique tags) are valid options, but they have no button, so never open one by default.
+    const defaultOption = useMemo(() => {
+        if (pageType === "eventpage") {
+            return upcomingData.find((event) => event.listed)?.slug ?? null;
+        }
+        return availableOptions[0] ?? null;
+    }, [upcomingData, availableOptions, pageType]);
+
     // =========================================================================
     // STEP 3: Validate URL & Manage Selection State
     // =========================================================================
@@ -66,15 +76,25 @@ export const usePageData = ({
         return option && availableOptions.includes(option);
     };
 
+    // While the first live fetch is still running, an unknown slug may just be newer
+    // than the bundled snapshot, and an empty snapshot may just be out of date.
+    // Do not redirect or rewrite the URL yet.
+    const waitingForLiveData =
+        status === "loading" &&
+        !isValidOption(urlSlug) &&
+        (urlSlug !== undefined || !defaultOption);
+
     // Determine initial selection
     const getValidatedOption = () => {
-        if (isValidOption(urlSlug)) {
+        // While waiting for live data, keep the URL's slug: it may become valid in a moment.
+        if (isValidOption(urlSlug) || waitingForLiveData) {
             return urlSlug;
         }
-        return availableOptions[0] || null;
+        return defaultOption;
     };
 
     const [selectedOption, setSelectedOption] = useState(getValidatedOption);
+    const selectedIsValid = Boolean(isValidOption(selectedOption));
 
     // Sync URL → State (when URL changes externally)
     useEffect(() => {
@@ -88,22 +108,29 @@ export const usePageData = ({
         if (
             selectedOption &&
             selectedOption !== urlSlug &&
-            isValidOption(selectedOption)
+            isValidOption(selectedOption) &&
+            !waitingForLiveData
         ) {
             navigate(`${basePath}/${selectedOption}`, { replace: true });
         }
-    }, [selectedOption, basePath, navigate]);
+    }, [
+        selectedOption,
+        selectedIsValid,
+        basePath,
+        navigate,
+        waitingForLiveData,
+    ]);
 
     // Handle case where current selection becomes invalid (e.g., data refresh)
     useEffect(() => {
         if (
-            selectedOption &&
+            !waitingForLiveData &&
             !isValidOption(selectedOption) &&
-            availableOptions.length > 0
+            defaultOption
         ) {
-            setSelectedOption(availableOptions[0]);
+            setSelectedOption(defaultOption);
         }
-    }, [availableOptions]);
+    }, [availableOptions, waitingForLiveData]);
 
     // =========================================================================
     // STEP 4: Extract Selected Item's Data
@@ -136,11 +163,11 @@ export const usePageData = ({
     );
 
     // Check if we need to redirect (invalid URL)
-    const shouldRedirect = urlSlug !== undefined && !isValidOption(urlSlug);
-    const redirectPath =
-        availableOptions.length > 0
-            ? `${basePath}/${availableOptions[0]}`
-            : basePath;
+    const shouldRedirect =
+        !waitingForLiveData && urlSlug !== undefined && !isValidOption(urlSlug);
+    const redirectPath = defaultOption
+        ? `${basePath}/${defaultOption}`
+        : basePath;
 
     // =========================================================================
     // Return everything the page needs
@@ -163,6 +190,7 @@ export const usePageData = ({
 
         // Navigation
         shouldRedirect, // Boolean: does URL need redirect?
+        waitingForLiveData, // Boolean: unknown slug, first live fetch still running
         redirectPath, // Path to redirect to
         urlSlug, // Current URL parameter
     };

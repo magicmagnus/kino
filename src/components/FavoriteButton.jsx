@@ -1,6 +1,6 @@
-import React, { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useFavorites } from "../context/FavoritesContext";
-import { getShowHash } from "../utils/favoritesUtils";
+import { getShowHash } from "../lib/buildViews";
 
 /**
  * Reusable Favorite Button component
@@ -18,7 +18,6 @@ const FavoriteButton = ({ movieId, showData, isCard = false }) => {
     const {
         isMovieFavorite,
         isShowFavorite,
-        isFavorited,
         toggleMovieFavorite,
         toggleShowFavorite,
     } = useFavorites();
@@ -88,10 +87,6 @@ const FavoriteButton = ({ movieId, showData, isCard = false }) => {
     const bookmarkSource = isAnyFavorite
         ? "/bookmark-solid-full.svg"
         : "/bookmark-regular-full.svg";
-
-    const buttonBackground = isAnyFavorite
-        ? "after:absolute after:left-0 after:top-0 after:h-6 lg:after:h-6 2xl:after:h-8 after:w-full after:bg-gradient-to-b after:from-rose-400/80 after:to-transparent"
-        : "";
 
     return (
         <div className="relative overflow-visible" ref={dropdownRef}>
