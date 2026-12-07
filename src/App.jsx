@@ -1,4 +1,3 @@
-import React from "react";
 import {
     Route,
     createBrowserRouter,
@@ -13,6 +12,7 @@ import MoviePage from "./pages/MoviePage";
 import EventPage from "./pages/EventPage";
 import FavoritesPage from "./pages/FavoritesPage";
 import NotFoundPage from "./pages/NotFoundPage";
+import { CinemaDataProvider } from "./context/CinemaDataContext";
 
 const router = createBrowserRouter(
     createRoutesFromElements(
@@ -33,7 +33,11 @@ const router = createBrowserRouter(
 );
 
 const App = () => {
-    return <RouterProvider router={router} />;
+    return (
+        <CinemaDataProvider>
+            <RouterProvider router={router} />
+        </CinemaDataProvider>
+    );
 };
 
 export default App;

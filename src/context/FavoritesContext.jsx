@@ -1,4 +1,4 @@
-import React, {
+import {
     createContext,
     useContext,
     useState,
@@ -6,7 +6,7 @@ import React, {
     useCallback,
     useMemo,
 } from "react";
-import { TODAY_FORMATTED } from "../utils/utils";
+import { todayLocal } from "../utils/utils";
 
 const FAVORITES_KEY = "kinoschurke-favorites";
 
@@ -45,13 +45,17 @@ export const FavoritesProvider = ({ children }) => {
     }, [favorites]);
 
     // =========================================================================
-    // Auto-cleanup: Remove expired show favorites on mount
+    // Auto-cleanup: Remove expired show favorites and old-format movie favorites on mount"
     // =========================================================================
     useEffect(() => {
         const cleanedFavorites = favorites.filter((fav) => {
             if (fav.type === "show" && fav.date) {
                 // Remove if date is in the past
-                return fav.date >= TODAY_FORMATTED;
+                return fav.date >= todayLocal();
+            }
+            // Old movie favorites stored the list position (a number): they can never match now
+            if (fav.type === "movie" && typeof fav.movieId !== "string") {
+                return false;
             }
             return true; // Keep movie favorites
         });

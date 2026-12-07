@@ -1,12 +1,11 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import {
     START_HOUR,
-    END_HOUR,
     HOUR_WIDTH,
     HOUR_WIDTH_LARGE,
     HOUR_WIDTH_XL,
     timeToPixels,
-    TODAY_FORMATTED,
+    todayLocal,
 } from "../utils/utils";
 
 const TimeIndicator = (props) => {
@@ -18,7 +17,7 @@ const TimeIndicator = (props) => {
     useEffect(() => {
         const updatePosition = () => {
             // First check if the timeline represents today
-            if (date !== TODAY_FORMATTED) {
+            if (date !== todayLocal()) {
                 setIsVisible(false);
                 return;
             }
@@ -37,11 +36,8 @@ const TimeIndicator = (props) => {
             const minutes = now.getMinutes();
             const timeString = `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}`;
 
-            // Only show indicator if current time is within timeline window
-            if (
-                (hours >= START_HOUR && hours < 24) ||
-                (hours >= 0 && hours < END_HOUR - 24)
-            ) {
+            // Only show the indicator from the first hour of the timeline on (the night belongs to the previous timeline)
+            if (hours >= START_HOUR) {
                 setIsVisible(true);
                 setPosition(timeToPixels(timeString, width));
                 if (isTop) {

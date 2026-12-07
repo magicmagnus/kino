@@ -4,9 +4,15 @@ export const HOUR_WIDTH_XL = 144; // 9rem = 144px = w-36 from breakpoint 2xl
 export const START_HOUR = 9; // 9 AM
 export const END_HOUR = 25; // 1 AM next day
 export const TOTAL_HOURS = END_HOUR - START_HOUR + 1; // 17 hours
-export const TIMELINE_WIDTH = TOTAL_HOURS * HOUR_WIDTH;
-// export today as YYYY-MM-DD
-export const TODAY_FORMATTED = new Date().toISOString().split("T")[0];
+// A Date as YYYY-MM-DD in the user's LOCAL time.
+const toLocalDateString = (date) => {
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+};
+
+// Today as YYYY-MM-DD in the user's local time. Call it when you need it: it is
+// always current (the old TODAY_FORMATTED was a UTC date computed once at load).
+export const todayLocal = () => toLocalDateString(new Date());
 
 // Generate hours for the timeline (9 AM to 1 AM next day)
 export const HOURS = Array.from({ length: 17 }, (_, i) => {
@@ -22,14 +28,10 @@ export const timeToPixels = (time, hourWidth = HOUR_WIDTH) => {
 };
 
 export const isDateTodayOrTomorrow = (date) => {
-    const today = new Date();
-    const tomorrow = new Date(today);
-    tomorrow.setDate(today.getDate() + 1);
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
 
-    return (
-        date === TODAY_FORMATTED ||
-        date === tomorrow.toISOString().split("T")[0]
-    );
+    return date === todayLocal() || date === toLocalDateString(tomorrow);
 };
 
 export const formatDateString = (
@@ -47,7 +49,7 @@ export const formatDateString = (
         day: "numeric",
     });
 
-    if (date === TODAY_FORMATTED) {
+    if (date === todayLocal()) {
         return addNumbersToToday ? `Heute, ${formattedDate}` : "Heute";
     } else if (
         dateObj.getDate() === tomorrow.getDate() &&
@@ -62,29 +64,6 @@ export const formatDateString = (
         month: "numeric",
         day: "numeric",
     });
-};
-
-export const containsOmdu = (attributes) => {
-    return attributes.includes("OmdU") || attributes.includes("OmU")
-        ? "OmdU"
-        : attributes.includes("OmeU")
-          ? "OmeU"
-          : attributes.includes("OV")
-            ? "OV"
-            : null;
-};
-
-export const getOtherAttribute = (attributes) => {
-    // return the first attribute that is not a 'technical' attribute
-    return attributes.filter(
-        (attribute) =>
-            attribute !== "2D" &&
-            attribute !== "Dolby Atmos" &&
-            attribute !== "OmdU" &&
-            attribute !== "OmeU" &&
-            attribute !== "OmU" &&
-            attribute !== "OV",
-    )[0];
 };
 
 export const getMovieIMDBID = async (movieTitle) => {
@@ -127,3 +106,43 @@ export const getMovieIMDBID = async (movieTitle) => {
         return null;
     }
 };
+
+// Opens a YouTube video: in the app on phones, in a new tab on desktop.
+export function openYouTube(videoId) {
+    const id = encodeURIComponent(videoId);
+    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const isAndroid = /Android/i.test(navigator.userAgent);
+
+    if (isIOS || isAndroid) {
+        const now = Date.now();
+        const appOpened = () => Date.now() - now > 500;
+
+        const fallbackTimeout = setTimeout(() => {
+            if (!document.hidden) {
+                window.location.href = `https://www.youtube.com/watch?v=${id}`;
+            }
+        }, 2000);
+
+        const handleVisibilityChange = () => {
+            if (document.hidden && appOpened()) {
+                clearTimeout(fallbackTimeout);
+            }
+        };
+
+        document.addEventListener("visibilitychange", handleVisibilityChange);
+        setTimeout(() => {
+            document.removeEventListener(
+                "visibilitychange",
+                handleVisibilityChange,
+            );
+        }, 2500);
+
+        if (isIOS) {
+            window.location.href = `youtube://watch?v=${id}`;
+        } else {
+            window.location.href = `intent://www.youtube.com/watch?v=${id}#Intent;package=com.google.android.youtube;scheme=https;end;`;
+        }
+    } else {
+        window.open(`https://www.youtube.com/watch?v=${id}`, "_blank");
+    }
+}

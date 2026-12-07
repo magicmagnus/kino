@@ -1,5 +1,3 @@
-import React from "react";
-
 const SelectionButton = (props) => {
     const { onClick, selected, text } = props;
     return (

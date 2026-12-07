@@ -1,8 +1,10 @@
 import { useState, useEffect } from "react";
-import { findShowById } from "../utils/showLookup";
+import { useCinemaData } from "../context/CinemaDataContext";
+import { getShowHash } from "../lib/buildViews";
 
 export const useShowParameter = () => {
     const [showData, setShowData] = useState(null);
+    const { showsByHash, status } = useCinemaData();
 
     useEffect(() => {
         const handleShowParameter = () => {
@@ -10,10 +12,17 @@ export const useShowParameter = () => {
             const showParam = urlParams.get("show");
 
             if (showParam) {
-                const foundShowData = findShowById(showParam);
+                // Own-property check: ?show=constructor must not find members of Object.prototype
+                const foundShowData = Object.hasOwn(showsByHash, showParam)
+                    ? showsByHash[showParam]
+                    : undefined;
 
                 if (foundShowData) {
                     setShowData(foundShowData);
+                } else if (status === "loading") {
+                    // The show may be newer than the bundled snapshot: keep the
+                    // parameter until the first live fetch has finished.
+                    setShowData(null);
                 } else {
                     // Invalid show param - remove it from URL
                     const url = new URL(window.location);
@@ -56,15 +65,14 @@ export const useShowParameter = () => {
             history.pushState = originalPushState;
             history.replaceState = originalReplaceState;
         };
-    }, []);
+    }, [showsByHash, status]);
 
     return showData;
 };
 
 // Helper function to open a show modal (updates URL)
-export const openShowModal = (show, movieId) => {
-    const showId = show.iframeUrl.split("showId=")[1]?.split("&")[0] || movieId;
-    const showParam = `${showId}-${show.time.split(":").join("-")}`;
+export const openShowModal = (show) => {
+    const showParam = getShowHash(show);
 
     const url = new URL(window.location);
     url.searchParams.set("show", showParam);

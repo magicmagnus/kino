@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import MovieAttributes from "./MovieAttributes";
 import FavoriteButton from "./FavoriteButton";
 
@@ -19,7 +19,7 @@ const MovieInfo = (props) => {
                 <MovieAttributes
                     posterUrl={movieData.posterUrl}
                     title={movieData.title}
-                    duration={movieData.duration.split(" ")[0]}
+                    duration={movieData.duration}
                     genre={movieData.genre}
                     director={movieData.director}
                     actors={movieData.actors}
@@ -27,7 +27,10 @@ const MovieInfo = (props) => {
                     originalTitle={movieData.originalTitle}
                     production={movieData.production}
                     fsk={movieData.fsk}
-                    attributes={movieData.attributes}
+                    trailerId={movieData.trailerId}
+                    languages={movieData.languages}
+                    technique={movieData.technique}
+                    series={movieData.series}
                     description={movieData.description}
                     isCard={false}
                 >

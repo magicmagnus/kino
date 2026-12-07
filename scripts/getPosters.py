@@ -1,104 +1,27 @@
 import json
 import requests
 import os
+import tempfile
+import time
+from datetime import date
 from pathlib import Path
 from urllib.parse import urlparse
-import time
-
-
-def download_posters(json_file_path, output_directory):
-    """
-    Downloads movie posters from the movies-reference.json file.
-
-    Args:
-        json_file_path (str): Path to the movies-reference.json file
-        output_directory (str): Directory where posters will be saved
-    """
-    # Create output directory if it doesn't exist
-    os.makedirs(output_directory, exist_ok=True)
-
-    # Load the JSON data
-    with open(json_file_path, "r", encoding="utf-8") as file:
-        movies_data = json.load(file)
-
-    print(f"Found {len(movies_data)} movies to process...")
-
-    successful_downloads = 0
-    failed_downloads = 0
-
-    for movie_id, movie_info in movies_data.items():
-        try:
-            title = movie_info.get("title", f"movie_{movie_id}")
-            slug = movie_info.get("slug", f"movie_{movie_id}")
-            poster_url = movie_info.get("posterUrl")
-
-            if not poster_url:
-                print(f"No poster URL for {title} (slug: {slug})")
-                failed_downloads += 1
-                continue
-
-            # Remove the query parameters to get full size image
-            # The URL contains parameters like ?w=352&h=528&fm=webp&q=90&fit=crop
-            # We'll remove everything after the '?' to get the original image
-            clean_url = poster_url.split("?")[0]
-
-            # Get file extension from URL
-            parsed_url = urlparse(clean_url)
-            file_extension = os.path.splitext(parsed_url.path)[1]
-
-            # If no extension found, default to .jpg
-            if not file_extension:
-                file_extension = ".jpg"
-
-            # Create filename using slug
-            filename = f"{slug}{file_extension}"
-            file_path = os.path.join(output_directory, filename)
-
-            # Skip if file already exists
-            if os.path.exists(file_path):
-                print(f"Skipping {title} - file already exists")
-                continue
-
-            print(f"Downloading poster for: {title}")
-            print(f"URL: {clean_url}")
-            print(f"Saving as: {filename}")
-
-            # Download the image
-            response = requests.get(clean_url, timeout=30)
-            response.raise_for_status()
-
-            # Save the image
-            with open(file_path, "wb") as img_file:
-                img_file.write(response.content)
-
-            print(f"✓ Successfully downloaded: {filename}")
-            successful_downloads += 1
-
-            # Be nice to the server - add a small delay
-            time.sleep(0.5)
-
-        except requests.RequestException as e:
-            print(f"✗ Failed to download poster for {title}: {e}")
-            failed_downloads += 1
-
-        except Exception as e:
-            print(f"✗ Error processing {title}: {e}")
-            failed_downloads += 1
-
-    print(f"\nDownload complete!")
-    print(f"Successful downloads: {successful_downloads}")
-    print(f"Failed downloads: {failed_downloads}")
-    print(f"Total movies processed: {len(movies_data)}")
-
-
-import json
-import requests
-import os
-from pathlib import Path
-from urllib.parse import urlparse
-import time
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import io
+
+POSTER_KEEP_DAYS = 60
+POSTER_REFRESH_DAYS = 7
+
+def download_poster(url, dest_path):
+    """Downloads one poster to dest_path. Returns True on success."""
+    try:
+        response = requests.get(url, timeout=30)
+        response.raise_for_status()
+        Path(dest_path).write_bytes(response.content)
+        return True
+    except requests.RequestException as e:
+        print(f"✗ Failed to download {url}: {e}")
+        return False
 
 
 def create_poster_variants(poster_path, slug, variants_dir):
@@ -359,56 +282,82 @@ def create_blurred_background(img, target_width, target_height):
     return background
 
 
-def process_all_posters_for_variants(posters_dir, variants_dir):
+def sync_posters(
+    snapshot_path, manifest_path, variants_dir, keep_days=POSTER_KEEP_DAYS
+):
     """
-    Process all posters in the directory and create social media variants.
+    Keeps the poster variants in step with the snapshot.
+
+    The manifest remembers, per slug, which poster URL the variants were made from and
+    when the movie was last in the snapshot. Variants are rebuilt only when the URL
+    changed (new movie, or the cinema replaced a placeholder with the real poster) and
+    deleted when the movie has been gone for more than keep_days days.
     """
-    posters_path = Path(posters_dir)
+    today = date.today()
     variants_path = Path(variants_dir)
+    manifest_file = Path(manifest_path)
+    manifest = (
+        json.loads(manifest_file.read_text(encoding="utf-8"))
+        if manifest_file.exists()
+        else {}
+    )
 
-    if not posters_path.exists():
-        print(f"Posters directory not found: {posters_dir}")
-        return
+    # Variants without a manifest entry (first run): start their countdown today.
+    og_dir = variants_path / "og"
+    if og_dir.exists():
+        for file in og_dir.glob("*.png"):
+            manifest.setdefault(
+                file.stem, {"url": None, "lastSeen": today.isoformat()}
+            )
 
-    # Get all image files
-    image_extensions = {".jpg", ".jpeg", ".png", ".webp"}
-    poster_files = [
-        f
-        for f in posters_path.iterdir()
-        if f.is_file() and f.suffix.lower() in image_extensions
-    ]
+    movies = json.loads(Path(snapshot_path).read_text(encoding="utf-8"))["movies"]
+    for movie in movies:
+        slug = movie["slug"]
+        poster_url = movie.get("posterUrl")
+        if not poster_url:
+            continue
 
-    print(f"Found {len(poster_files)} poster files to process...")
+        clean_url = poster_url.split("?")[0]
+        entry = manifest.get(slug)
+        has_variants = (variants_path / "og" / f"{slug}.png").exists() and (
+            variants_path / "square" / f"{slug}.png"
+        ).exists()
+        if entry and entry["url"] == clean_url and has_variants:
+            # Refresh weekly, not daily, so the manifest does not change on every run.
+            age = (today - date.fromisoformat(entry["lastSeen"])).days
+            if age >= POSTER_REFRESH_DAYS:
+                entry["lastSeen"] = today.isoformat()
+            continue
 
-    successful_variants = 0
-    failed_variants = 0
+        extension = os.path.splitext(urlparse(clean_url).path)[1] or ".jpg"
+        print(f"Downloading poster for: {slug}")
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            original = os.path.join(tmp_dir, f"{slug}{extension}")
+            done = download_poster(clean_url, original) and create_poster_variants(
+                original, slug, variants_dir
+            )
+        if done:
+            manifest[slug] = {"url": clean_url, "lastSeen": today.isoformat()}
+        elif entry:
+            entry["lastSeen"] = today.isoformat()  # keep the old variants, retry next run
+        time.sleep(0.5)  # be nice to the server
 
-    for poster_file in poster_files:
-        slug = poster_file.stem  # filename without extension
+    for slug, entry in list(manifest.items()):
+        age = (today - date.fromisoformat(entry["lastSeen"])).days
+        if age > keep_days:
+            for kind in ("og", "square"):
+                (variants_path / kind / f"{slug}.png").unlink(missing_ok=True)
+            del manifest[slug]
+            print(f"Removed {slug}: not shown for {age} days")
 
-        if create_poster_variants(poster_file, slug, variants_path):
-            successful_variants += 1
-        else:
-            failed_variants += 1
-
-        # Small delay to avoid overwhelming the system
-        time.sleep(0.1)
-
-    print(f"\nVariant creation complete!")
-    print(f"Successful: {successful_variants}")
-    print(f"Failed: {failed_variants}")
+    manifest_file.write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
 
 
 if __name__ == "__main__":
-    # Configuration
-    json_file_path = Path("src/data/movies-reference.json")
-    posters_directory = Path("src/data/posters")
-    variants_directory = Path("public/poster-variants")
-
-    # Step 1: Download posters (if needed)
-    print("=== DOWNLOADING POSTERS ===")
-    download_posters(json_file_path, posters_directory)
-
-    # Step 2: Create social media variants
-    print("\n=== CREATING POSTER VARIANTS ===")
-    process_all_posters_for_variants(posters_directory, variants_directory)
+    sync_posters(
+        Path("src/data/snapshot.json"),
+        Path("src/data/poster-manifest.json"),
+        Path("public/poster-variants"),
+    )

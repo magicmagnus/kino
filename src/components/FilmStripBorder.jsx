@@ -1,5 +1,3 @@
-import React from "react";
-
 export const FilmStripBorder = ({
     align = "top",
     squareSize = { base: 8, lg: 10, xl: 12 },

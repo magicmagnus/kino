@@ -12,7 +12,6 @@ const FavoriteSelectionContainer = ({
     // Filter props (new)
     filterAttributes,
     setFilterAttributes,
-    availableAttributes,
 }) => {
     const totalCount = movieFavorites.length + showFavorites.length;
     const hiddenCount = hiddenFavorites.size;
@@ -53,7 +52,6 @@ const FavoriteSelectionContainer = ({
                     <FilterModal
                         filterAttributes={filterAttributes}
                         setFilterAttributes={setFilterAttributes}
-                        availableAttributes={availableAttributes}
                     />
                 </div>
 

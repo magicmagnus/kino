@@ -2,7 +2,7 @@ import { Navigate } from "react-router-dom";
 import { useOutletContext } from "react-router-dom";
 
 // Data
-import movieViewData from "../data/movie-view.json";
+import { useCinemaData } from "../context/CinemaDataContext";
 
 // Components
 import TopSection from "../components/TopSection";
@@ -18,13 +18,14 @@ import NoShowingsMessage from "../components/NoShowingsMessage";
 import { usePageData } from "../hooks/usePageData";
 import { useScrollToEarliest } from "../hooks/useScrollToEarliest";
 
-// Utils
-import { formatDateString } from "../utils/utils";
+import LoadingNotice from "../components/LoadingNotice";
 
 const MoviePage = () => {
     // Get shared state from MainLayout
     const { isMobile, showData, filterAttributes, setFilterAttributes } =
         useOutletContext();
+
+    const { movieView } = useCinemaData();
 
     // Use the unified data hook
     const {
@@ -36,29 +37,60 @@ const MoviePage = () => {
         setSelectedOption,
         shouldRedirect,
         redirectPath,
+        waitingForLiveData,
     } = usePageData({
-        rawData: movieViewData,
+        rawData: movieView,
         pageType: "moviepage",
         basePath: "/movies",
         filterAttributes,
     });
 
     // Scroll to earliest showing when selection or filters change
-    useScrollToEarliest([selectedOption, filterAttributes]);
+    useScrollToEarliest([selectedOption, filterAttributes, hasShowings]);
 
     // Handle redirect for invalid URLs
     if (shouldRedirect) {
         return <Navigate to={redirectPath} replace />;
     }
 
-    // Handle case where no data is available at all
-    if (!displayData && upcomingData.length === 0) {
-        return (
-            <div className="flex min-h-screen items-center justify-center text-gray-400">
-                <p>Keine Filme verfügbar.</p>
-            </div>
-        );
-    }
+    // Whatever goes where the timelines would be: a notice or the timelines themselves
+    const renderMainContent = () => {
+        // The slug may be newer than the snapshot: wait for the first live result
+        if (waitingForLiveData) {
+            return (
+                <LoadingNotice
+                    type="loading"
+                    text="Vorstellungen werden geladen…"
+                />
+            );
+        }
+
+        // No data at all
+        if (!displayData && upcomingData.length === 0) {
+            return <LoadingNotice text="Keine Filme verfügbar" />;
+        }
+
+        // Data exists, but the filters hide everything
+        if (!hasShowings) {
+            return (
+                <NoShowingsMessage
+                    selectedOption={displayData?.title || selectedOption}
+                    filterAttributes={filterAttributes}
+                    onClearFilters={() => setFilterAttributes([])}
+                />
+            );
+        }
+
+        return displayData.dates.map((date, dateIdx) => (
+            <TimelineGroup
+                key={dateIdx}
+                groupElement={date}
+                groupElementIdx={dateIdx}
+                parentGroupType="date"
+                date={date.date}
+            />
+        ));
+    };
 
     // Selection buttons for movies
     const movieSelectionButtons = (
@@ -92,25 +124,11 @@ const MoviePage = () => {
             </TopSection>
 
             {/* Main Content */}
-            {hasShowings ? (
-                displayData.dates.map((date, dateIdx) => (
-                    <TimelineGroup
-                        key={dateIdx}
-                        groupElement={date}
-                        groupElementIdx={dateIdx}
-                        parentGroupType="date"
-                        date={date.date}
-                    />
-                ))
-            ) : (
-                <NoShowingsMessage
-                    selectedOption={displayData?.title || selectedOption}
-                    filterAttributes={filterAttributes}
-                    onClearFilters={() => setFilterAttributes([])}
-                />
-            )}
+            {renderMainContent()}
 
-            <Footer isMobile={isMobile} isMoviePage={true} />
+            {(!isMobile || hasShowings) && (
+                <Footer isMobile={isMobile} isMoviePage={true} />
+            )}
 
             {isMobile && <BottomNavBar>{movieSelectionButtons}</BottomNavBar>}
         </>

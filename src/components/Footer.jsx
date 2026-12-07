@@ -1,5 +1,3 @@
-import React from "react";
-
 const Footer = ({ isMobile, isMoviePage, isFavoritePage }) => {
     // Calculate bottom margin based on mobile and movie page status
     const getMarginBottom = () => {

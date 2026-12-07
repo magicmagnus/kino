@@ -1,4 +1,9 @@
-import React from "react";
+import {
+    sizedPoster,
+    posterOnError,
+    POSTER_WIDTH,
+    PLACEHOLDER_POSTER,
+} from "../lib/poster";
 
 const MovieSelectionButton = (props) => {
     const { onClick, selected, text, img } = props;
@@ -12,15 +17,15 @@ const MovieSelectionButton = (props) => {
                     : " bg-neutral-800 text-gray-200")
             }
         >
-            <div className="h-10 shrink-0 lg:h-12 2xl:h-14">
+            <div className="aspect-[2/3] h-10 shrink-0 overflow-hidden rounded-l-lg bg-neutral-700 lg:h-12 2xl:h-14">
                 <img
-                    className="h-full w-auto rounded-l-lg object-cover"
+                    className="h-full w-full object-cover"
                     src={
-                        img === "Unknown Poster URL"
-                            ? "/placeholder-poster.png"
-                            : img
+                        sizedPoster(img, POSTER_WIDTH.thumb) ||
+                        PLACEHOLDER_POSTER
                     }
                     alt="movie"
+                    onError={posterOnError(img)}
                 />
             </div>
 

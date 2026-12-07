@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { useOutletContext } from "react-router-dom";
 import { useFavorites } from "../context/FavoritesContext";
 import {
@@ -7,13 +7,10 @@ import {
     groupShowingsByDate,
     hasFavoriteShowings,
     getFavoritesForManagement,
-    getAvailableAttributes,
 } from "../utils/favoritesUtils";
-import { formatDateString } from "../utils/utils";
 
 // Data
-import dateViewData from "../data/date-view.json";
-import moviesReference from "../data/movies-reference.json";
+import { useCinemaData } from "../context/CinemaDataContext";
 
 // Components
 import TopSection from "../components/TopSection";
@@ -21,6 +18,7 @@ import BottomNavBar from "../components/BottomNavBar";
 import FavoriteSelectionContainer from "../components/FavoriteSelectionContainer";
 import Footer from "../components/Footer";
 import TimelineGroup from "../components/TimelineGroup";
+import LoadingNotice from "../components/LoadingNotice";
 import SEOHead from "../components/SEOHead";
 import { useScrollToEarliest } from "../hooks/useScrollToEarliest";
 
@@ -28,32 +26,22 @@ const FavoritesPage = () => {
     const { isMobile, showData, filterAttributes, setFilterAttributes } =
         useOutletContext();
     const { favorites, removeFavorite, clearAllFavorites } = useFavorites();
+    const { dateView, moviesById, status } = useCinemaData();
 
     // Session state for hidden favorites (not persisted)
     const [hiddenFavorites, setHiddenFavorites] = useState(new Set());
 
     // Step 1: Expand favorites to actual showings (before any filtering)
     const expandedShowings = useMemo(
-        () =>
-            expandFavoritesToShowings(favorites, dateViewData, moviesReference),
-        [favorites],
-    );
-
-    // Get available attributes for the filter modal (from all expanded showings)
-    const availableAttributes = useMemo(
-        () => getAvailableAttributes(expandedShowings),
-        [expandedShowings],
+        () => expandFavoritesToShowings(favorites, dateView, moviesById),
+        [favorites, dateView, moviesById],
     );
 
     // Get favorites for management panel (uses unfiltered expanded showings for counts)
     const { movieFavorites, showFavorites } = useMemo(
         () =>
-            getFavoritesForManagement(
-                favorites,
-                expandedShowings,
-                moviesReference,
-            ),
-        [favorites, expandedShowings],
+            getFavoritesForManagement(favorites, expandedShowings, moviesById),
+        [favorites, expandedShowings, moviesById],
     );
 
     // Step 2: Apply attribute filters
@@ -135,7 +123,7 @@ const FavoritesPage = () => {
         }
     };
 
-    useScrollToEarliest([filterAttributes, hiddenFavorites]);
+    useScrollToEarliest([filterAttributes, hiddenFavorites, hasShowings]);
 
     // Selection container for the TopSection/BottomNavBar
     const favoriteSelectionContainer = (
@@ -150,7 +138,6 @@ const FavoritesPage = () => {
             // Filter props
             filterAttributes={filterAttributes}
             setFilterAttributes={setFilterAttributes}
-            availableAttributes={availableAttributes}
         />
     );
 
@@ -159,7 +146,7 @@ const FavoritesPage = () => {
         // No favorites at all
         if (!hasAnyFavorites) {
             return (
-                <div className="sticky left-0 flex min-h-[400px] w-screen flex-col items-center justify-center gap-4 px-8 text-center">
+                <div className="sticky left-0 mb-20 flex w-screen flex-1 flex-col items-center justify-center gap-4 px-8 text-center">
                     <i className="fa-regular fa-bookmark text-5xl text-neutral-600"></i>
                     <p className="font-notoSans text-xl font-semibold text-neutral-300">
                         Keine Favoriten vorhanden
@@ -173,10 +160,20 @@ const FavoritesPage = () => {
             );
         }
 
+        // The first live fetch is still running: the snapshot may just be out of date
+        if (status === "loading" && !hasExpandedShowings) {
+            return (
+                <LoadingNotice
+                    type="loading"
+                    text="Vorstellungen werden geladen…"
+                />
+            );
+        }
+
         // Favorites exist but no upcoming showings
         if (!hasExpandedShowings) {
             return (
-                <div className="sticky left-0 flex min-h-[400px] w-screen flex-col items-center justify-center gap-4 px-8 text-center">
+                <div className="sticky left-0 mb-20 flex w-screen flex-1 flex-col items-center justify-center gap-4 px-8 text-center">
                     <i className="fa-solid fa-calendar-xmark text-5xl text-neutral-600"></i>
                     <p className="font-notoSans text-xl font-semibold text-neutral-300">
                         Keine kommenden Vorstellungen
@@ -192,7 +189,7 @@ const FavoritesPage = () => {
         // Showings exist but none match the filter
         if (!hasFilteredShowings) {
             return (
-                <div className="sticky left-0 flex min-h-[400px] w-screen flex-col items-center justify-center gap-4 px-8 text-center">
+                <div className="sticky left-0 mb-20 flex w-screen flex-1 flex-col items-center justify-center gap-4 px-8 text-center">
                     <i className="fa-solid fa-filter-circle-xmark text-5xl text-neutral-600"></i>
                     <p className="font-notoSans text-xl font-semibold text-neutral-300">
                         Keine Ergebnisse für Filter
@@ -215,7 +212,7 @@ const FavoritesPage = () => {
         // All filtered showings are hidden
         if (!hasVisibleShowings) {
             return (
-                <div className="sticky left-0 flex min-h-[400px] w-screen flex-col items-center justify-center gap-4 px-8 text-center">
+                <div className="sticky left-0 mb-20 flex w-screen flex-1 flex-col items-center justify-center gap-4 px-8 text-center">
                     <i className="fa-solid fa-eye-slash text-5xl text-neutral-600"></i>
                     <p className="font-notoSans text-xl font-semibold text-neutral-300">
                         Alle Favoriten ausgeblendet
@@ -265,7 +262,9 @@ const FavoritesPage = () => {
                 : // Empty state
                   renderEmptyState()}
 
-            <Footer isMobile={isMobile} isFavoritePage={true} />
+            {(!isMobile || hasShowings) && (
+                <Footer isMobile={isMobile} isFavoritePage={true} />
+            )}
 
             {isMobile && (
                 <BottomNavBar>{favoriteSelectionContainer}</BottomNavBar>

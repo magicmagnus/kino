@@ -1,13 +1,12 @@
-import React, { useState } from "react";
+import { useState } from "react";
+import { LANGUAGE_VARIANTS } from "../lib/showTags";
 
-// All available filter options
-const AVAILABLE_FILTERS = [
-    { key: "OmdU", label: "OmdU", explained: "deutschen Untertiteln" },
-    { key: "OmeU", label: "OmeU", explained: "englischen Untertiteln" },
-    { key: "OV", label: "OV", explained: "keinen Untertiteln" },
-    // { key: "3D", label: "3D", explained: "" },
-    // { key: "Dolby Atmos", label: "Dolby Atmos", explained: "" },
-];
+// All available filter options: one per language variant (key = variant id)
+const AVAILABLE_FILTERS = LANGUAGE_VARIANTS.map((variant) => ({
+    key: variant.id,
+    label: variant.label,
+    explained: variant.filterHint,
+}));
 
 const FilterModal = ({ filterAttributes, setFilterAttributes }) => {
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -90,7 +89,7 @@ const FilterModal = ({ filterAttributes, setFilterAttributes }) => {
                             <p className="ml-1 mt-0 text-xs text-neutral-200 lg:mt-0 lg:text-base 2xl:mt-2 2xl:text-lg">
                                 Originalversion mit
                             </p>
-                            {AVAILABLE_FILTERS.slice(0, 3).map((filter) => (
+                            {AVAILABLE_FILTERS.map((filter) => (
                                 <button
                                     key={filter.key}
                                     onClick={() => toggleFilter(filter.key)}

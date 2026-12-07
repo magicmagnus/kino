@@ -1,33 +1,31 @@
 import {
     timeToPixels,
-    containsOmdu,
-    getOtherAttribute,
     HOUR_WIDTH,
     HOUR_WIDTH_LARGE,
     HOUR_WIDTH_XL,
     TOTAL_HOURS,
-    START_HOUR,
 } from "../utils/utils";
-import movieReference from "../data/movies-reference.json";
 import { openShowModal } from "../hooks/useShowParameter";
-
+import { getLanguageVariant } from "../lib/showTags";
 import { useFavorites } from "../context/FavoritesContext";
-import { getShowHash } from "../utils/favoritesUtils";
+import { useCinemaData } from "../context/CinemaDataContext";
+import { getShowHash } from "../lib/buildViews";
+import {
+    sizedPoster,
+    posterOnError,
+    POSTER_WIDTH,
+    PLACEHOLDER_POSTER,
+} from "../lib/poster";
 
 const MovieBlock = (props) => {
-    const { show, showIdx, date } = props;
+    const { show, showIdx } = props;
 
-    const {
-        isMovieFavorite,
-        isShowFavorite,
-        isFavorited,
-        toggleMovieFavorite,
-        toggleShowFavorite,
-    } = useFavorites();
+    const { isFavorited } = useFavorites();
 
-    const movieInfo = movieReference[show.movieId];
-    const isOmdu = containsOmdu(show.attributes);
-    const otherAttribute = getOtherAttribute(show.attributes);
+    const { moviesById } = useCinemaData();
+    const movieInfo = moviesById[show.movieId];
+    const languageVariant = getLanguageVariant(show.language);
+    const otherAttribute = show.series[0]; // the first event series, shown as the pink pill
 
     const showHash = show ? getShowHash(show) : null;
     const isAnyFavorite = isFavorited(show.movieId, showHash);
@@ -36,7 +34,7 @@ const MovieBlock = (props) => {
         : "/bookmark-regular-full.svg";
 
     const handleClick = () => {
-        openShowModal(show, show.movieId);
+        openShowModal(show);
     };
 
     // compute pixel positions using imported timeToPixels and expose them as CSS vars
@@ -66,15 +64,15 @@ const MovieBlock = (props) => {
             className={`movieblock absolute left-[var(--left)] top-0 mt-[5px] flex h-[calc(var(--hour-width)-0.75rem)] w-[var(--width)] items-center rounded-lg bg-neutral-700 text-white transition-all duration-200 hover:scale-105 hover:bg-neutral-600 lg:left-[var(--left-lg)] lg:mt-[6px] lg:h-[calc(var(--hour-width-lg)-0.75rem)] lg:w-[var(--width-lg)] lg:rounded-lg 2xl:left-[var(--left-xl)] 2xl:mt-[8px] 2xl:h-[calc(var(--hour-width-xl)-1rem)] 2xl:w-[var(--width-xl)]`}
         >
             {/* poster */}
-            <div className="h-full shrink-0">
+            <div className="aspect-[2/3] h-full shrink-0 overflow-hidden rounded-l-lg bg-neutral-800">
                 <img
                     src={
-                        movieInfo.posterUrl === "Unknown Poster URL"
-                            ? "/placeholder-poster.png"
-                            : movieInfo.posterUrl
+                        sizedPoster(movieInfo.posterUrl, POSTER_WIDTH.block) ||
+                        PLACEHOLDER_POSTER
                     }
                     alt={movieInfo.title}
-                    className="h-full w-auto rounded-l-lg object-cover lg:rounded-l-lg 2xl:rounded-l-lg"
+                    className="h-full w-full object-cover"
+                    onError={posterOnError(movieInfo.posterUrl)}
                 />
             </div>
             {/* wrapper for title, tags, time */}
@@ -96,7 +94,7 @@ const MovieBlock = (props) => {
                 <h1
                     className={
                         "text-sm font-semibold lg:text-base 2xl:-mt-0.5 2xl:text-lg" +
-                        (isOmdu || otherAttribute
+                        (languageVariant || otherAttribute
                             ? " line-clamp-2"
                             : " line-clamp-3")
                     }
@@ -120,9 +118,11 @@ const MovieBlock = (props) => {
                                 </p>
                             </div>
                         )}
-                        {isOmdu && (
+                        {languageVariant && (
                             <div className="flex-shrink-0 rounded-full bg-rose-700 px-1.5 py-0.5 text-rose-200">
-                                <p className="font-medium">{isOmdu}</p>
+                                <p className="font-medium">
+                                    {languageVariant.label}
+                                </p>
                             </div>
                         )}
                     </div>
