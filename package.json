@@ -14,10 +14,7 @@
     "@headlessui/react": "^2.2.0",
     "@netlify/blobs": "^10.3.0",
     "@tailwindcss/line-clamp": "^0.4.4",
-    "dotenv": "^16.4.7",
-    "fast-levenshtein": "^3.0.0",
     "node-fetch": "^3.3.2",
-    "puppeteer": "^23.11.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-helmet-async": "^2.0.5",
@@ -25,7 +22,6 @@
     "react-router-dom": "^7.1.1",
     "react-spinners": "^0.15.0",
     "slugify": "^1.6.6",
-    "string-similarity": "^4.0.4",
     "sync-request": "^6.1.0"
   },
   "devDependencies": {
