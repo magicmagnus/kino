@@ -1,26 +1,26 @@
 import { promises as fs } from "fs";
 import path from "path";
+import { buildViews } from "../src/lib/buildViews.js";
+import { todayLocal } from "../src/utils/utils.js";
 
 const baseUrl = "https://kinoschurke.de"; // Replace with your actual website URL
-const moviesFilePath = path.join("src", "data", "movies-reference.json");
-const eventsFilePath = path.join("src", "data", "event-view.json");
-const roomsFilePath = path.join("src", "data", "room-view.json");
-const datesFilePath = path.join("src", "data", "date-view.json");
+const snapshotPath = path.join("src", "data", "snapshot.json");
 
 async function generateSitemap() {
-    const moviesData = JSON.parse(await fs.readFile(moviesFilePath, "utf8"));
-    const eventsData = JSON.parse(await fs.readFile(eventsFilePath, "utf8"));
-    const roomsData = JSON.parse(await fs.readFile(roomsFilePath, "utf8"));
-    const datesData = JSON.parse(await fs.readFile(datesFilePath, "utf8"));
-
-    const moviePages = Object.values(moviesData).map(
-        (movie) => `/movies/${movie.slug}`,
+    const snapshot = JSON.parse(await fs.readFile(snapshotPath, "utf8"));
+    const { dateView, roomView, eventView } = buildViews(
+        snapshot,
+        todayLocal(),
     );
-    const eventPages = eventsData.map((event) => `/events/${event.slug}`);
-    const roomPages = roomsData
-        .map((theater) => theater.rooms.map((room) => `/rooms/${room.slug}`))
-        .flat();
-    const datePages = datesData.map((date) => `/dates/${date.date}`);
+
+    const moviePages = snapshot.movies.map((movie) => `/movies/${movie.slug}`);
+    const eventPages = eventView
+        .filter((event) => event.listed)
+        .map((event) => `/events/${event.slug}`);
+    const roomPages = roomView
+        .flatMap((cinema) => cinema.rooms)
+        .map((room) => `/rooms/${room.slug}`);
+    const datePages = dateView.map((day) => `/dates/${day.date}`);
 
     const staticPages = ["/", "/dates", "/rooms", "/movies", "/events"];
 
