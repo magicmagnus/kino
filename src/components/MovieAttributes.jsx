@@ -179,7 +179,7 @@ const MovieAttributes = (props) => {
                                     <i className="fa-solid fa-users"></i>
                                 </div>
                                 <p className="font-notoSans">
-                                    {actors.join(", ")}
+                                    {actors.slice(0, 5).join(", ")}
                                 </p>
                             </div>
                         )}
